@@ -256,7 +256,7 @@ export default function App() {
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-bold text-lg tracking-tight">
             <Radio className="w-5 h-5 text-emerald-400 animate-pulse" />
-            <span>Cricket Live</span>
+            <span>Krikbuzz Live</span>
           </div>
           <div className="flex items-center gap-2">
             <span
@@ -528,7 +528,7 @@ export default function App() {
           <div className="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="font-bold text-lg">
-                {authMode === "signup" ? "Create Fan Account" : "Login to Cricket Live"}
+                {authMode === "signup" ? "Create Fan Account" : "Login to Krikbuzz Live"}
               </h2>
               <button
                 onClick={() => setShowAuth(false)}
