@@ -251,16 +251,16 @@ export default function App() {
   const recent = balls.slice(0, 6).reverse();
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <header className="sticky top-0 z-20 border-b border-slate-800 bg-slate-950/90 backdrop-blur px-4 py-3">
+    <div className="min-h-screen overflow-x-hidden bg-slate-950 text-slate-100">
+      <header className="sticky top-0 z-20 border-b border-slate-800 bg-slate-950/90 backdrop-blur px-3 sm:px-4 py-3">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 font-bold text-lg tracking-tight">
-            <Radio className="w-5 h-5 text-emerald-400 animate-pulse" />
-            <span>Krikbuzz Live</span>
+          <div className="flex items-center gap-1.5 sm:gap-2 font-bold text-base sm:text-lg tracking-tight shrink-0">
+            <Radio className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400 animate-pulse shrink-0" />
+            <span className="whitespace-nowrap">Krikbuzz Live</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <span
-              className={`text-xs px-2.5 py-1 rounded-full border ${
+              className={`text-[11px] sm:text-xs px-2 sm:px-2.5 py-1 rounded-full border shrink-0 whitespace-nowrap ${
                 wsStatus === "LIVE"
                   ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
                   : "bg-amber-500/15 text-amber-400 border-amber-500/30"
@@ -271,10 +271,12 @@ export default function App() {
             {user ? (
               <button
                 onClick={logout}
-                className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700"
+                className="flex items-center gap-1.5 text-xs px-2.5 sm:px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 min-w-0"
               >
-                <span>{user.name}</span>
-                <LogOut className="w-3.5 h-3.5 text-slate-400" />
+                <span className="truncate max-w-[90px] sm:max-w-[160px]">
+                  {user.name}
+                </span>
+                <LogOut className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               </button>
             ) : (
               <button
@@ -283,9 +285,9 @@ export default function App() {
                   setAuthError("");
                   setShowAuth(true);
                 }}
-                className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full bg-emerald-500 text-slate-950 font-semibold hover:bg-emerald-400"
+                className="flex items-center gap-1.5 text-xs px-2.5 sm:px-3 py-1.5 rounded-full bg-emerald-500 text-slate-950 font-semibold hover:bg-emerald-400 shrink-0"
               >
-                <LogIn className="w-3.5 h-3.5" />
+                <LogIn className="w-3.5 h-3.5 shrink-0" />
                 <span>Login</span>
               </button>
             )}
@@ -293,28 +295,32 @@ export default function App() {
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto p-4 grid gap-4 lg:grid-cols-3">
-        <section className="lg:col-span-2 space-y-4">
+      <main className="max-w-6xl mx-auto p-3 sm:p-4 grid gap-4 lg:grid-cols-3">
+        <section className="lg:col-span-2 space-y-4 min-w-0">
           {/* Scoreboard */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 shadow-xl">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 sm:p-5 shadow-xl">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-emerald-400 truncate">
                 IND vs AUS • Live Demo
               </span>
-              <span className="text-xs text-slate-400">CRR {score.crr}</span>
+              <span className="text-xs text-slate-400 shrink-0">
+                CRR {score.crr}
+              </span>
             </div>
-            <div className="flex items-baseline gap-3">
-              <h1 className="text-4xl font-extrabold">
+            <div className="flex items-baseline flex-wrap gap-x-3 gap-y-1">
+              <h1 className="text-3xl sm:text-4xl font-extrabold">
                 {score.runs}/{score.wickets}
               </h1>
-              <span className="text-slate-400 text-lg">({score.overs} ov)</span>
+              <span className="text-slate-400 text-base sm:text-lg">
+                ({score.overs} ov)
+              </span>
             </div>
-            <div className="mt-4 flex items-center gap-2 flex-wrap">
+            <div className="mt-4 flex items-center gap-1.5 sm:gap-2 flex-wrap">
               <span className="text-xs text-slate-400 mr-1">Recent:</span>
               {recent.map((b) => (
                 <span
                   key={b.seq}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${
+                  className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-[11px] sm:text-xs font-bold shrink-0 ${
                     b.isWicket
                       ? "bg-red-500 text-white"
                       : b.runs === 6
@@ -332,7 +338,7 @@ export default function App() {
 
           {/* Predict Next Over */}
           <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-3">
               <h2 className="font-semibold text-sm">
                 Predict Next Over (Over {score.nextOver})
               </h2>
@@ -345,7 +351,7 @@ export default function App() {
                 <button
                   key={b}
                   onClick={() => submitPrediction(b)}
-                  className={`py-2.5 rounded-xl text-sm font-semibold border transition ${
+                  className={`py-2.5 px-1 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold border transition whitespace-nowrap ${
                     selectedBucket === b
                       ? "bg-emerald-500 text-slate-950 border-emerald-400"
                       : "bg-slate-800/80 text-slate-200 border-slate-700 hover:border-emerald-500/50"
@@ -356,13 +362,15 @@ export default function App() {
               ))}
             </div>
             {predStatus && (
-              <p className="mt-2.5 text-xs text-slate-300">{predStatus}</p>
+              <p className="mt-2.5 text-xs text-slate-300 break-words">
+                {predStatus}
+              </p>
             )}
           </div>
 
           {/* Tabs */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-            <div className="flex gap-2 mb-4 border-b border-slate-800 pb-2 text-sm overflow-x-auto">
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-3 sm:p-4">
+            <div className="flex flex-nowrap gap-1.5 sm:gap-2 mb-4 border-b border-slate-800 pb-2 text-xs sm:text-sm overflow-x-auto">
               {[
                 { id: "commentary", label: "Commentary", icon: Radio },
                 { id: "ask", label: "Ask AI", icon: Sparkles },
@@ -372,20 +380,20 @@ export default function App() {
                 <button
                   key={id}
                   onClick={() => setTab(id)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium whitespace-nowrap ${
+                  className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg font-medium whitespace-nowrap shrink-0 ${
                     tab === id
                       ? "bg-slate-800 text-emerald-400"
                       : "text-slate-400 hover:text-slate-200"
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                   <span>{label}</span>
                 </button>
               ))}
             </div>
 
             {tab === "commentary" && (
-              <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-80 sm:max-h-96 overflow-y-auto pr-1">
                 {balls.length === 0 && (
                   <p className="text-sm text-slate-400">
                     Waiting for live balls...
@@ -394,7 +402,7 @@ export default function App() {
                 {balls.map((b) => (
                   <div
                     key={b.seq}
-                    className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 text-sm"
+                    className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 text-sm break-words"
                   >
                     <span className="font-mono text-xs text-emerald-400 mr-2">
                       #{b.seq}
@@ -407,30 +415,31 @@ export default function App() {
 
             {tab === "ask" && (
               <div className="space-y-3">
-                <form onSubmit={askAI} className="flex gap-2">
+                <form onSubmit={askAI} className="flex items-center gap-2">
                   <input
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
-                    placeholder="Ask: Who is the top scorer? Current run rate?"
-                    className="flex-1 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm"
+                    placeholder="Ask: Who is the top scorer? CRR?"
+                    className="flex-1 min-w-0 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm"
                   />
                   <button
                     type="button"
                     onClick={startVoiceAsk}
-                    className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700"
+                    className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 shrink-0"
                     title="Voice ask"
                   >
                     <Mic className="w-4 h-4" />
                   </button>
                   <button
                     type="submit"
-                    className="px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-sm flex items-center gap-1"
+                    className="px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-sm flex items-center gap-1 shrink-0"
                   >
-                    <Send className="w-4 h-4" /> Ask
+                    <Send className="w-4 h-4" />
+                    <span className="hidden sm:inline">Ask</span>
                   </button>
                 </form>
                 {aiAnswer && (
-                  <div className="p-3 rounded-xl bg-slate-950 border border-emerald-500/30 text-sm text-slate-200">
+                  <div className="p-3 rounded-xl bg-slate-950 border border-emerald-500/30 text-sm text-slate-200 break-words">
                     {aiAnswer}
                   </div>
                 )}
@@ -447,12 +456,12 @@ export default function App() {
                 {leaderboard.map((u) => (
                   <div
                     key={u.rank}
-                    className="flex justify-between p-2.5 rounded-lg bg-slate-950/60 text-sm"
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-950/60 text-sm"
                   >
-                    <span>
+                    <span className="truncate min-w-0">
                       #{u.rank} {u.name}
                     </span>
-                    <span className="font-bold text-amber-400">
+                    <span className="font-bold text-amber-400 shrink-0">
                       {u.points} pts
                     </span>
                   </div>
@@ -462,7 +471,7 @@ export default function App() {
 
             {tab === "chat" && (
               <div className="space-y-3">
-                <form onSubmit={sendChat} className="flex gap-2">
+                <form onSubmit={sendChat} className="flex items-center gap-2">
                   <input
                     value={chatText}
                     onChange={(e) => setChatText(e.target.value)}
@@ -471,18 +480,20 @@ export default function App() {
                         ? "Say something about the match..."
                         : "Login to join live chat..."
                     }
-                    className="flex-1 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm"
+                    className="flex-1 min-w-0 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm"
                     maxLength={280}
                   />
                   <button
                     type="submit"
-                    className="px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-sm"
+                    className="px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-sm shrink-0"
                   >
                     Send
                   </button>
                 </form>
                 {chatStatus && (
-                  <p className="text-xs text-amber-400">{chatStatus}</p>
+                  <p className="text-xs text-amber-400 break-words">
+                    {chatStatus}
+                  </p>
                 )}
                 <div className="max-h-60 overflow-y-auto space-y-2">
                   {chat.length === 0 && (
@@ -493,7 +504,7 @@ export default function App() {
                   {chat.map((c, idx) => (
                     <div
                       key={idx}
-                      className="p-2 rounded-lg bg-slate-950/60 text-sm"
+                      className="p-2 rounded-lg bg-slate-950/60 text-sm break-words"
                     >
                       <span className="font-semibold text-emerald-400 mr-2">
                         {c.userName}:
@@ -507,7 +518,7 @@ export default function App() {
           </div>
         </section>
 
-        <aside className="space-y-4">
+        <aside className="space-y-4 min-w-0">
           <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 space-y-3">
             <h3 className="font-semibold text-sm text-slate-200">
               ₹0 Architecture Highlights
@@ -525,14 +536,16 @@ export default function App() {
       {/* Auth Modal */}
       {showAuth && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-bold text-lg">
-                {authMode === "signup" ? "Create Fan Account" : "Login to Krikbuzz Live"}
+          <div className="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-bold text-base sm:text-lg">
+                {authMode === "signup"
+                  ? "Create Fan Account"
+                  : "Login to Krikbuzz Live"}
               </h2>
               <button
                 onClick={() => setShowAuth(false)}
-                className="text-slate-400 hover:text-white"
+                className="text-slate-400 hover:text-white shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -570,7 +583,9 @@ export default function App() {
                 }
                 className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm"
               />
-              {authError && <p className="text-xs text-red-400">{authError}</p>}
+              {authError && (
+                <p className="text-xs text-red-400 break-words">{authError}</p>
+              )}
               <button
                 type="submit"
                 className="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-sm hover:bg-emerald-400"
