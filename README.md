@@ -1,4 +1,4 @@
-# Cricket Live — Real-Time Cricket Centre
+# Krikbuzz Live — Real-Time Cricket Centre
 
 A full-stack real-time cricket platform built with **React (Vite)**, **Node.js / Express / TypeScript**, **MongoDB Atlas**, and **WebSockets**.
 

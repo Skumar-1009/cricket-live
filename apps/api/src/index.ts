@@ -35,7 +35,7 @@ async function start(): Promise<void> {
   startDemoSimulator();
 
   server.listen(env.port, () => {
-    console.log(`Cricket Live API + WS running on http://localhost:${env.port}`);
+    console.log(`Krikbuzz Live API + WS running on http://localhost:${env.port}`);
   });
 
   const shutdown = () => {

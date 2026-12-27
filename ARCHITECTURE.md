@@ -1,4 +1,4 @@
-# Cricket Live — Architecture
+# Krikbuzz Live — Architecture
 
 ## 1. High-Level Overview
 
