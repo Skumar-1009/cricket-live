@@ -1,0 +1,13 @@
+{
+  "name": "krikbuzz-live",
+  "private": true,
+  "version": "2.0.0",
+  "scripts": {
+    "dev:api": "npm --prefix apps/api run dev",
+    "build:api": "npm --prefix apps/api run build",
+    "start:api": "npm --prefix apps/api run start",
+    "dev:web": "npm --prefix apps/web run dev",
+    "build:web": "npm --prefix apps/web run build",
+    "load-test": "node scripts/load-test.js"
+  }
+}
