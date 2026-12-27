@@ -16,23 +16,82 @@ import {
   EyeOff,
   Flame,
   AlertCircle,
+  Loader2,
+  WifiOff,
+  ArrowUp,
 } from "lucide-react";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 const WS_BASE = API_BASE.replace(/^http/, "ws");
 
-export default function App() {
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen stadium-bg text-slate-100 flex items-center justify-center p-4">
+          <div className="max-w-sm w-full rounded-2xl border border-red-500/40 bg-slate-900/90 p-6 text-center space-y-3">
+            <AlertCircle className="w-8 h-8 text-red-400 mx-auto" />
+            <h1 className="font-bold text-lg">Something went wrong</h1>
+            <p className="text-xs text-slate-400">
+              A display error occurred. Please reload to reconnect to Krikbuzz Live.
+            </p>
+            <button
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-sm hover:bg-emerald-400"
+            >
+              Reload App
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function getInitials(name = "Fan") {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || "")
+    .join("") || "F";
+}
+
+function formatTime(ts) {
+  const d = ts ? new Date(ts) : new Date();
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+}
+
+function KrikbuzzApp() {
   const [balls, setBalls] = useState([]);
   const [chat, setChat] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
   const [tab, setTab] = useState("commentary");
   const [wsStatus, setWsStatus] = useState("Connecting...");
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== "undefined" ? navigator.onLine : true
+  );
   const [question, setQuestion] = useState("");
   const [aiAnswer, setAiAnswer] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
   const [chatText, setChatText] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatCooldown, setChatCooldown] = useState(0);
   const [selectedBucket, setSelectedBucket] = useState(null);
+  const [predLoading, setPredLoading] = useState(false);
   const [lockedOver, setLockedOver] = useState(null);
   const [commFilter, setCommFilter] = useState("all"); // "all" | "wickets" | "boundaries"
+  const [eventFlash, setEventFlash] = useState(null); // null | "six" | "four" | "wicket"
+  const [newBallsCount, setNewBallsCount] = useState(0);
 
   // Auth state
   const [token, setToken] = useState(() => localStorage.getItem("cl_token") || "");
@@ -48,15 +107,54 @@ export default function App() {
   const [showPassword, setShowPassword] = useState(false);
   const [authForm, setAuthForm] = useState({ name: "", email: "", password: "" });
   const [authError, setAuthError] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
 
   // Toast notification
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
+  const flashTimerRef = useRef(null);
+  const commScrollRef = useRef(null);
+  const isAtTopRef = useRef(true);
+  const chatScrollRef = useRef(null);
+
   const showToast = (message, type = "info") => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast({ message, type });
     toastTimerRef.current = setTimeout(() => setToast(null), 3500);
   };
+
+  const triggerEventFlash = (msg) => {
+    let type = null;
+    if (msg.isWicket) type = "wicket";
+    else if (msg.runs === 6) type = "six";
+    else if (msg.runs === 4) type = "four";
+    if (!type) return;
+    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+    setEventFlash(type);
+    flashTimerRef.current = setTimeout(() => setEventFlash(null), 1000);
+  };
+
+  // Online / Offline listeners
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      showToast("Back online — reconnecting live feed.", "success");
+    };
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
+
+  // Chat cooldown countdown
+  useEffect(() => {
+    if (chatCooldown <= 0) return;
+    const t = setTimeout(() => setChatCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [chatCooldown]);
 
   const seenSeq = useRef(new Set());
   const lastSeqRef = useRef(0);
@@ -87,6 +185,10 @@ export default function App() {
           seenSeq.current.add(msg.seq);
           if (msg.seq > lastSeqRef.current) lastSeqRef.current = msg.seq;
           setBalls((prev) => [msg, ...prev].slice(0, 120));
+          triggerEventFlash(msg);
+          if (!isAtTopRef.current) {
+            setNewBallsCount((n) => n + 1);
+          }
         } else if (msg.type === "commentary_update") {
           setBalls((prev) =>
             prev.map((b) =>
@@ -94,7 +196,14 @@ export default function App() {
             )
           );
         } else if (msg.type === "chat") {
-          setChat((prev) => [msg.message, ...prev].slice(0, 50));
+          const chatMsg = {
+            ...msg.message,
+            ts: msg.message.ts || Date.now(),
+          };
+          setChat((prev) => [chatMsg, ...prev].slice(0, 50));
+          if (chatScrollRef.current && chatScrollRef.current.scrollTop < 40) {
+            chatScrollRef.current.scrollTo({ top: 0, behavior: "smooth" });
+          }
         }
       };
     };
@@ -104,6 +213,7 @@ export default function App() {
       cancelled = true;
       clearTimeout(reconnectTimer);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
       if (ws) ws.close();
     };
   }, []);
@@ -149,9 +259,24 @@ export default function App() {
     return balls;
   }, [balls, commFilter]);
 
+  const handleCommScroll = () => {
+    if (!commScrollRef.current) return;
+    const atTop = commScrollRef.current.scrollTop < 48;
+    isAtTopRef.current = atTop;
+    if (atTop) setNewBallsCount(0);
+  };
+
+  const scrollToNewBalls = () => {
+    commScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    isAtTopRef.current = true;
+    setNewBallsCount(0);
+  };
+
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
+    if (authLoading) return;
     setAuthError("");
+    setAuthLoading(true);
     const endpoint = authMode === "signup" ? "/api/auth/signup" : "/api/auth/login";
     const body =
       authMode === "signup"
@@ -179,6 +304,8 @@ export default function App() {
       showToast(`Welcome back, ${data.user.name}!`, "success");
     } catch {
       setAuthError("Backend not reachable.");
+    } finally {
+      setAuthLoading(false);
     }
   };
 
@@ -196,9 +323,10 @@ export default function App() {
       setShowAuth(true);
       return;
     }
-    if (isPredictionLocked) return;
+    if (isPredictionLocked || predLoading) return;
 
     setSelectedBucket(bucket);
+    setPredLoading(true);
     try {
       const res = await fetch(`${API_BASE}/api/matches/demo/predictions`, {
         method: "POST",
@@ -224,17 +352,20 @@ export default function App() {
       showToast(`Locked ${bucket} runs for Over ${score.nextOver}!`, "success");
     } catch {
       showToast("Backend not reachable.", "error");
+    } finally {
+      setPredLoading(false);
     }
   };
 
   const sendChat = async (e) => {
     e.preventDefault();
-    if (!chatText.trim()) return;
+    if (!chatText.trim() || chatLoading || chatCooldown > 0) return;
     if (!token) {
       showToast("Please login first to chat.", "error");
       setShowAuth(true);
       return;
     }
+    setChatLoading(true);
     try {
       const res = await fetch(`${API_BASE}/api/matches/demo/chat`, {
         method: "POST",
@@ -250,14 +381,18 @@ export default function App() {
         return;
       }
       setChatText("");
+      setChatCooldown(2);
     } catch {
       showToast("Backend not reachable.", "error");
+    } finally {
+      setChatLoading(false);
     }
   };
 
   const askAI = async (e) => {
     e.preventDefault();
-    if (!question.trim()) return;
+    if (!question.trim() || aiLoading) return;
+    setAiLoading(true);
     setAiAnswer("Checking live stats...");
     try {
       const res = await fetch(`${API_BASE}/api/matches/demo/ask`, {
@@ -269,6 +404,8 @@ export default function App() {
       setAiAnswer(data.answer || "No answer returned.");
     } catch {
       setAiAnswer("Backend not reachable.");
+    } finally {
+      setAiLoading(false);
     }
   };
 
@@ -287,8 +424,25 @@ export default function App() {
 
   const recent = balls.slice(0, 6).reverse();
 
+  const flashClass =
+    eventFlash === "six"
+      ? "event-flash-six border-amber-400/70"
+      : eventFlash === "four"
+      ? "event-flash-four border-emerald-400/80"
+      : eventFlash === "wicket"
+      ? "event-flash-wicket border-red-500/80"
+      : "border-emerald-500/30";
+
   return (
     <div className="min-h-screen overflow-x-hidden stadium-bg text-slate-100">
+      {/* Offline Banner */}
+      {!isOnline && (
+        <div className="bg-amber-500/20 border-b border-amber-500/40 text-amber-200 text-xs font-semibold px-3 py-2 flex items-center justify-center gap-2">
+          <WifiOff className="w-4 h-4 shrink-0" />
+          <span>Offline — waiting for internet connection to reconnect</span>
+        </div>
+      )}
+
       {/* Floating Toast */}
       {toast && (
         <div
@@ -376,29 +530,52 @@ export default function App() {
         {/* Top Row: Side-by-side Scoreboard + Predict Next Over */}
         <div className="grid gap-4 lg:grid-cols-2">
           {/* Scoreboard Card */}
-          <section className="rounded-2xl border border-emerald-500/30 scoreboard-glow p-4 sm:p-5 flex flex-col justify-between min-w-0">
+          <section
+            className={`rounded-2xl border scoreboard-glow p-4 sm:p-5 flex flex-col justify-between min-w-0 transition-colors duration-300 ${flashClass}`}
+          >
             <div>
               <div className="flex items-center justify-between gap-2 mb-3">
                 <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-emerald-400 truncate">
                   IND vs AUS • Live Demo
                 </span>
-                <span className="text-[11px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-950/70 border border-slate-700/70 text-slate-200 shrink-0">
-                  CRR {score.crr}
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  {eventFlash && (
+                    <span
+                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase ${
+                        eventFlash === "six"
+                          ? "bg-amber-500/25 text-amber-300 border border-amber-400"
+                          : eventFlash === "four"
+                          ? "bg-emerald-500/25 text-emerald-300 border border-emerald-400"
+                          : "bg-red-500/25 text-red-300 border border-red-400"
+                      }`}
+                    >
+                      {eventFlash === "six"
+                        ? "SIX!"
+                        : eventFlash === "four"
+                        ? "FOUR!"
+                        : "WICKET!"}
+                    </span>
+                  )}
+                  <span className="text-[11px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-950/70 border border-slate-700/70 text-slate-200">
+                    CRR {score.crr}
+                  </span>
+                </div>
               </div>
 
               <div className="flex items-center justify-between gap-2 sm:gap-4 my-2">
-                <div className="flex flex-col items-center gap-1 shrink-0">
-                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-slate-950/70 border border-slate-700/70 flex items-center justify-center text-2xl shadow-lg">
-                    🇮🇳
-                  </div>
+                <div className="flex flex-col items-center gap-1.5 shrink-0">
+                  <img
+                    src="https://flagcdn.com/w80/in.png"
+                    alt="IND"
+                    className="w-11 h-8 sm:w-12 sm:h-9 rounded-md object-cover border border-slate-700/70 shadow-lg"
+                  />
                   <span className="text-[10px] font-bold tracking-wider text-slate-300">
                     IND
                   </span>
                 </div>
 
                 <div className="text-center min-w-0">
-                  <div className="text-4xl sm:text-5xl font-black tracking-tight text-white drop-shadow">
+                  <div className="text-4xl sm:text-5xl font-black tracking-tight text-white drop-shadow transition-transform duration-200">
                     {score.runs}/{score.wickets}
                   </div>
                   <div className="text-xs sm:text-sm text-emerald-200/80 font-medium mt-0.5">
@@ -406,10 +583,12 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="flex flex-col items-center gap-1 shrink-0">
-                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-slate-950/70 border border-slate-700/70 flex items-center justify-center text-2xl shadow-lg">
-                    🇦🇺
-                  </div>
+                <div className="flex flex-col items-center gap-1.5 shrink-0">
+                  <img
+                    src="https://flagcdn.com/w80/au.png"
+                    alt="AUS"
+                    className="w-11 h-8 sm:w-12 sm:h-9 rounded-md object-cover border border-slate-700/70 shadow-lg"
+                  />
                   <span className="text-[10px] font-bold tracking-wider text-slate-300">
                     AUS
                   </span>
@@ -477,20 +656,23 @@ export default function App() {
             <div className="grid grid-cols-3 gap-2.5">
               {["0-5", "6-10", "11+"].map((b) => {
                 const isSelected = selectedBucket === b && isPredictionLocked;
+                const isSubmitting = selectedBucket === b && predLoading;
                 return (
                   <button
                     key={b}
-                    disabled={isPredictionLocked}
+                    disabled={isPredictionLocked || predLoading}
                     onClick={() => submitPrediction(b)}
                     className={`py-4 sm:py-5 px-2 rounded-2xl border flex flex-col items-center justify-center gap-1.5 transition ${
                       isSelected
                         ? "bg-gradient-to-b from-emerald-500/90 to-emerald-600/80 text-white border-emerald-300 shadow-lg shadow-emerald-500/25"
-                        : isPredictionLocked
+                        : isPredictionLocked || predLoading
                         ? "bg-slate-900/60 text-slate-500 border-slate-800 cursor-not-allowed opacity-70"
                         : "bg-slate-900/80 text-slate-100 border-slate-700/80 hover:border-emerald-400/60 hover:bg-slate-800/80"
                     }`}
                   >
-                    {isSelected ? (
+                    {isSubmitting ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+                    ) : isSelected ? (
                       <CheckCircle2 className="w-4 h-4 text-white" />
                     ) : (
                       <Circle className="w-4 h-4 text-slate-500" />
@@ -551,30 +733,46 @@ export default function App() {
             </div>
 
             {tab === "commentary" && (
-              <div className="space-y-3">
+              <div className="space-y-3 relative">
                 {/* Filter Chips */}
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {[
-                    { id: "all", label: "All" },
-                    { id: "wickets", label: "Wickets (W)" },
-                    { id: "boundaries", label: "4s & 6s" },
-                  ].map((f) => (
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {[
+                      { id: "all", label: "All" },
+                      { id: "wickets", label: "Wickets (W)" },
+                      { id: "boundaries", label: "4s & 6s" },
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        onClick={() => setCommFilter(f.id)}
+                        className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border transition ${
+                          commFilter === f.id
+                            ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/50"
+                            : "bg-slate-950/60 text-slate-400 border-slate-800 hover:text-slate-200"
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {newBallsCount > 0 && (
                     <button
-                      key={f.id}
-                      onClick={() => setCommFilter(f.id)}
-                      className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border transition ${
-                        commFilter === f.id
-                          ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/50"
-                          : "bg-slate-950/60 text-slate-400 border-slate-800 hover:text-slate-200"
-                      }`}
+                      onClick={scrollToNewBalls}
+                      className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500 text-slate-950 flex items-center gap-1 shadow-lg hover:bg-emerald-400 transition"
                     >
-                      {f.label}
+                      <ArrowUp className="w-3 h-3" />
+                      {newBallsCount} new {newBallsCount === 1 ? "ball" : "balls"}
                     </button>
-                  ))}
+                  )}
                 </div>
 
                 {/* Ball Feed or Skeleton Loader */}
-                <div className="space-y-2 max-h-80 sm:max-h-96 overflow-y-auto pr-1">
+                <div
+                  ref={commScrollRef}
+                  onScroll={handleCommScroll}
+                  className="space-y-2 max-h-80 sm:max-h-96 overflow-y-auto pr-1"
+                >
                   {balls.length === 0 ? (
                     <div className="space-y-2">
                       <p className="text-xs text-slate-400 mb-2">
@@ -641,9 +839,14 @@ export default function App() {
                   </button>
                   <button
                     type="submit"
-                    className="px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-sm flex items-center gap-1 shrink-0 hover:bg-emerald-400"
+                    disabled={aiLoading}
+                    className="px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-sm flex items-center gap-1 shrink-0 hover:bg-emerald-400 disabled:opacity-60"
                   >
-                    <Send className="w-4 h-4" />
+                    {aiLoading ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Send className="w-4 h-4" />
+                    )}
                     <span className="hidden sm:inline">Ask</span>
                   </button>
                 </form>
@@ -697,12 +900,22 @@ export default function App() {
                   />
                   <button
                     type="submit"
-                    className="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-sm shrink-0 hover:bg-emerald-400"
+                    disabled={chatLoading || chatCooldown > 0}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-sm shrink-0 hover:bg-emerald-400 disabled:opacity-60 flex items-center gap-1.5"
                   >
-                    Send
+                    {chatLoading ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : chatCooldown > 0 ? (
+                      <span>{chatCooldown}s</span>
+                    ) : (
+                      <span>Send</span>
+                    )}
                   </button>
                 </form>
-                <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
+                <div
+                  ref={chatScrollRef}
+                  className="max-h-64 overflow-y-auto space-y-2 pr-1"
+                >
                   {chat.length === 0 && (
                     <p className="text-xs text-slate-400">
                       No messages yet. (Rate limit: 5 msgs / 10s, moderated)
@@ -711,12 +924,22 @@ export default function App() {
                   {chat.map((c, idx) => (
                     <div
                       key={idx}
-                      className="p-2.5 rounded-xl bg-slate-950/65 border border-slate-800/70 text-sm break-words"
+                      className="p-2.5 rounded-xl bg-slate-950/65 border border-slate-800/70 text-sm flex items-start gap-2.5"
                     >
-                      <span className="font-semibold text-emerald-400 mr-2">
-                        {c.userName}:
-                      </span>
-                      {c.text}
+                      <div className="w-7 h-7 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold flex items-center justify-center shrink-0">
+                        {getInitials(c.userName)}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-emerald-400 text-xs truncate">
+                            {c.userName}
+                          </span>
+                          <span className="text-[10px] text-slate-500 shrink-0">
+                            {formatTime(c.ts)}
+                          </span>
+                        </div>
+                        <p className="text-slate-200 break-words mt-0.5">{c.text}</p>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -824,8 +1047,10 @@ export default function App() {
               )}
               <button
                 type="submit"
-                className="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-sm hover:bg-emerald-400 transition"
+                disabled={authLoading}
+                className="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-sm hover:bg-emerald-400 transition disabled:opacity-60 flex items-center justify-center gap-2"
               >
+                {authLoading && <Loader2 className="w-4 h-4 animate-spin" />}
                 {authMode === "signup" ? "Sign Up" : "Login"}
               </button>
             </form>
@@ -844,5 +1069,13 @@ export default function App() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <KrikbuzzApp />
+    </ErrorBoundary>
   );
 }
