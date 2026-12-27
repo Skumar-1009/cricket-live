@@ -19,6 +19,7 @@ import {
   Loader2,
   WifiOff,
   ArrowUp,
+  ListOrdered,
 } from "lucide-react";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
@@ -57,12 +58,14 @@ class ErrorBoundary extends React.Component {
 }
 
 function getInitials(name = "Fan") {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() || "")
-    .join("") || "F";
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() || "")
+      .join("") || "F"
+  );
 }
 
 function formatTime(ts) {
@@ -70,6 +73,14 @@ function formatTime(ts) {
   if (Number.isNaN(d.getTime())) return "";
   return d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
 }
+
+const TABS = [
+  { id: "commentary", label: "Commentary", shortLabel: "Live", icon: Radio },
+  { id: "overs", label: "Overs", shortLabel: "Overs", icon: ListOrdered },
+  { id: "ask", label: "Ask AI", shortLabel: "AI", icon: Sparkles },
+  { id: "board", label: "Leaderboard", shortLabel: "Board", icon: Trophy },
+  { id: "chat", label: "Chat", shortLabel: "Chat", icon: MessageSquare },
+];
 
 function KrikbuzzApp() {
   const [balls, setBalls] = useState([]);
@@ -89,8 +100,8 @@ function KrikbuzzApp() {
   const [selectedBucket, setSelectedBucket] = useState(null);
   const [predLoading, setPredLoading] = useState(false);
   const [lockedOver, setLockedOver] = useState(null);
-  const [commFilter, setCommFilter] = useState("all"); // "all" | "wickets" | "boundaries"
-  const [eventFlash, setEventFlash] = useState(null); // null | "six" | "four" | "wicket"
+  const [commFilter, setCommFilter] = useState("all");
+  const [eventFlash, setEventFlash] = useState(null);
   const [newBallsCount, setNewBallsCount] = useState(0);
 
   // Auth state
@@ -109,7 +120,6 @@ function KrikbuzzApp() {
   const [authError, setAuthError] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
 
-  // Toast notification
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
   const flashTimerRef = useRef(null);
@@ -134,7 +144,6 @@ function KrikbuzzApp() {
     flashTimerRef.current = setTimeout(() => setEventFlash(null), 1000);
   };
 
-  // Online / Offline listeners
   useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
@@ -149,7 +158,6 @@ function KrikbuzzApp() {
     };
   }, []);
 
-  // Chat cooldown countdown
   useEffect(() => {
     if (chatCooldown <= 0) return;
     const t = setTimeout(() => setChatCooldown((c) => c - 1), 1000);
@@ -159,7 +167,6 @@ function KrikbuzzApp() {
   const seenSeq = useRef(new Set());
   const lastSeqRef = useRef(0);
 
-  // Gap-free WebSocket with auto-reconnect using ?since=<lastSeq>
   useEffect(() => {
     let ws;
     let reconnectTimer;
@@ -218,7 +225,6 @@ function KrikbuzzApp() {
     };
   }, []);
 
-  // Poll leaderboard every 10s
   useEffect(() => {
     const fetchBoard = () =>
       fetch(`${API_BASE}/api/matches/demo/leaderboard`)
@@ -247,6 +253,46 @@ function KrikbuzzApp() {
       overs,
       crr,
       nextOver: Math.floor(legalBalls / 6) + 1,
+    };
+  }, [balls]);
+
+  // Derived Overs Summary & Fall of Wickets from existing balls array
+  const { oversSummary, fallOfWickets } = useMemo(() => {
+    const chrono = [...balls].reverse();
+    const map = new Map();
+    const fow = [];
+    let legalCount = 0;
+    let totalRuns = 0;
+    let totalWickets = 0;
+
+    for (const b of chrono) {
+      const overNum = Math.floor(legalCount / 6) + 1;
+      if (!map.has(overNum)) {
+        map.set(overNum, { over: overNum, runs: 0, wickets: 0, balls: [] });
+      }
+      const entry = map.get(overNum);
+      entry.runs += b.runs || 0;
+      entry.balls.push(b);
+      totalRuns += b.runs || 0;
+
+      if (b.isLegal) legalCount += 1;
+
+      if (b.isWicket) {
+        entry.wickets += 1;
+        totalWickets += 1;
+        const ovText = `${Math.floor(legalCount / 6)}.${legalCount % 6}`;
+        fow.push({
+          wicket: totalWickets,
+          score: totalRuns,
+          over: ovText,
+          commentary: b.commentary,
+        });
+      }
+    }
+
+    return {
+      oversSummary: Array.from(map.values()).reverse(),
+      fallOfWickets: fow.reverse(),
     };
   }, [balls]);
 
@@ -434,7 +480,7 @@ function KrikbuzzApp() {
       : "border-emerald-500/30";
 
   return (
-    <div className="min-h-screen overflow-x-hidden stadium-bg text-slate-100">
+    <div className="min-h-screen overflow-x-hidden stadium-bg text-slate-100 pb-20 md:pb-6">
       {/* Offline Banner */}
       {!isOnline && (
         <div className="bg-amber-500/20 border-b border-amber-500/40 text-amber-200 text-xs font-semibold px-3 py-2 flex items-center justify-center gap-2">
@@ -527,9 +573,8 @@ function KrikbuzzApp() {
       </header>
 
       <main className="max-w-6xl mx-auto p-3 sm:p-4 space-y-4">
-        {/* Top Row: Side-by-side Scoreboard + Predict Next Over */}
+        {/* Top Row: Scoreboard + Predict Next Over */}
         <div className="grid gap-4 lg:grid-cols-2">
-          {/* Scoreboard Card */}
           <section
             className={`rounded-2xl border scoreboard-glow p-4 sm:p-5 flex flex-col justify-between min-w-0 transition-colors duration-300 ${flashClass}`}
           >
@@ -575,7 +620,7 @@ function KrikbuzzApp() {
                 </div>
 
                 <div className="text-center min-w-0">
-                  <div className="text-4xl sm:text-5xl font-black tracking-tight text-white drop-shadow transition-transform duration-200">
+                  <div className="text-4xl sm:text-5xl font-black tracking-tight text-white drop-shadow">
                     {score.runs}/{score.wickets}
                   </div>
                   <div className="text-xs sm:text-sm text-emerald-200/80 font-medium mt-0.5">
@@ -596,7 +641,6 @@ function KrikbuzzApp() {
               </div>
             </div>
 
-            {/* Recent Balls with Flame on 6 */}
             <div className="mt-4 pt-3 border-t border-slate-700/40 flex items-center justify-center sm:justify-start gap-2.5 flex-wrap">
               <span className="text-[11px] font-medium text-slate-400">
                 Recent:
@@ -639,7 +683,6 @@ function KrikbuzzApp() {
             </div>
           </section>
 
-          {/* Predict Next Over Card */}
           <section className="rounded-2xl border border-amber-500/25 predict-glow p-4 sm:p-5 flex flex-col justify-between min-w-0">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-4">
               <div>
@@ -707,16 +750,12 @@ function KrikbuzzApp() {
           </section>
         </div>
 
-        {/* Bottom Row: Tabs + Content (2 cols) & Architecture Highlights (1 col) */}
+        {/* Bottom Row: Tabs + Content & Architecture Highlights */}
         <div className="grid gap-4 lg:grid-cols-3">
           <section className="lg:col-span-2 rounded-2xl border border-slate-800/90 bg-slate-900/75 backdrop-blur p-3 sm:p-4 min-w-0">
-            <div className="flex flex-nowrap gap-1.5 sm:gap-2 mb-3 border-b border-slate-800 pb-2 text-xs sm:text-sm overflow-x-auto">
-              {[
-                { id: "commentary", label: "Commentary", icon: Radio },
-                { id: "ask", label: "Ask AI", icon: Sparkles },
-                { id: "board", label: "Leaderboard", icon: Trophy },
-                { id: "chat", label: "Chat", icon: MessageSquare },
-              ].map(({ id, label, icon: Icon }) => (
+            {/* Desktop/Tablet Tab Bar (Mobile uses sticky bottom nav) */}
+            <div className="hidden md:flex flex-nowrap gap-1.5 sm:gap-2 mb-3 border-b border-slate-800 pb-2 text-xs sm:text-sm overflow-x-auto">
+              {TABS.map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
                   onClick={() => setTab(id)}
@@ -726,7 +765,7 @@ function KrikbuzzApp() {
                       : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                  <Icon className="w-4 h-4 shrink-0" />
                   <span>{label}</span>
                 </button>
               ))}
@@ -734,7 +773,6 @@ function KrikbuzzApp() {
 
             {tab === "commentary" && (
               <div className="space-y-3 relative">
-                {/* Filter Chips */}
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {[
@@ -767,7 +805,6 @@ function KrikbuzzApp() {
                   )}
                 </div>
 
-                {/* Ball Feed or Skeleton Loader */}
                 <div
                   ref={commScrollRef}
                   onScroll={handleCommScroll}
@@ -815,6 +852,88 @@ function KrikbuzzApp() {
                         )}
                       </div>
                     ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {tab === "overs" && (
+              <div className="space-y-4 max-h-96 overflow-y-auto pr-1">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-2">
+                    Over-by-Over Summary
+                  </h3>
+                  {oversSummary.length === 0 ? (
+                    <p className="text-xs text-slate-400">
+                      Overs summary will appear once balls arrive.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {oversSummary.map((ov) => (
+                        <div
+                          key={ov.over}
+                          className="p-3 rounded-xl bg-slate-950/65 border border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        >
+                          <div className="flex items-center gap-3">
+                            <span className="text-xs font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-200">
+                              Ov {ov.over}
+                            </span>
+                            <span className="text-xs font-semibold text-amber-300">
+                              {ov.runs} runs
+                              {ov.wickets > 0 ? ` • ${ov.wickets}W` : ""}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {ov.balls.map((b) => (
+                              <span
+                                key={b.seq}
+                                className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border ${
+                                  b.isWicket
+                                    ? "bg-red-500/20 text-red-300 border-red-400/70"
+                                    : b.runs === 6
+                                    ? "bg-amber-500/20 text-amber-300 border-amber-400/70"
+                                    : b.runs === 4
+                                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/70"
+                                    : "bg-slate-900 text-slate-300 border-slate-700"
+                                }`}
+                              >
+                                {b.isWicket ? "W" : b.extraType === "wide" ? "WD" : b.runs}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-red-400 mb-2">
+                    Fall of Wickets
+                  </h3>
+                  {fallOfWickets.length === 0 ? (
+                    <p className="text-xs text-slate-400">No wickets fallen yet.</p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {fallOfWickets.map((fw) => (
+                        <div
+                          key={fw.wicket}
+                          className="p-2.5 rounded-xl bg-red-950/20 border border-red-500/25 flex items-start justify-between gap-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-bold text-red-300 mr-2">
+                              {fw.score}/{fw.wicket}
+                            </span>
+                            <span className="text-slate-300 break-words">
+                              {fw.commentary}
+                            </span>
+                          </div>
+                          <span className="font-mono text-slate-400 shrink-0">
+                            ({fw.over} ov)
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>
@@ -977,6 +1096,26 @@ function KrikbuzzApp() {
           </aside>
         </div>
       </main>
+
+      {/* Mobile Sticky Bottom Navigation */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-slate-800/90 bg-slate-950/95 backdrop-blur-xl px-1 py-1.5">
+        <div className="grid grid-cols-5 gap-1">
+          {TABS.map(({ id, shortLabel, icon: Icon }) => (
+            <button
+              key={id}
+              onClick={() => setTab(id)}
+              className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold transition ${
+                tab === id
+                  ? "text-emerald-400 bg-emerald-500/10"
+                  : "text-slate-400"
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{shortLabel}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
 
       {/* Auth Modal */}
       {showAuth && (

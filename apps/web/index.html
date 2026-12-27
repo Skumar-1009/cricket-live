@@ -1,11 +1,29 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Krikbuzz Live — Real-Time Cricket Centre</title>
+    <title>Krikbuzz Live — Real-Time Cricket Scoreboard</title>
+    <meta
+      name="description"
+      content="Live ball-by-ball cricket scoreboard with WebSocket updates, over predictions, AI commentary, and real-time chat."
+    />
+    <meta name="theme-color" content="#10b981" />
+
+    <!-- Favicon & PWA -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.json" />
+
+    <!-- Open Graph / Social Preview -->
+    <meta property="og:title" content="Krikbuzz Live — Real-Time Cricket Scoreboard" />
+    <meta
+      property="og:description"
+      content="Watch live IND vs AUS demo updates, predict next over runs, and ask AI match questions."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://cricket-live-rouge.vercel.app" />
   </head>
-  <body class="bg-slate-950 text-slate-100 antialiased">
+  <body class="bg-slate-950 text-slate-100">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
