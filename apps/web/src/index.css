@@ -1,3 +1,50 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer utilities {
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: rgba(15, 23, 42, 0.65);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(51, 65, 85, 0.9);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(16, 185, 129, 0.7);
+  }
+}
+
+.stadium-bg {
+  background-color: #020617;
+  background-image:
+    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(16, 185, 129, 0.16), transparent 65%),
+    radial-gradient(ellipse 50% 35% at 85% 15%, rgba(245, 158, 11, 0.08), transparent 65%);
+}
+
+.scoreboard-glow {
+  background: linear-gradient(135deg, rgba(6, 78, 59, 0.55) 0%, rgba(15, 23, 42, 0.95) 55%, rgba(2, 6, 23, 0.98) 100%);
+  box-shadow: 0 0 35px rgba(16, 185, 129, 0.12), inset 0 1px 0 rgba(52, 211, 153, 0.25);
+}
+
+.predict-glow {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.65) 100%);
+  box-shadow: 0 0 28px rgba(245, 158, 11, 0.08), inset 0 1px 0 rgba(251, 191, 36, 0.22);
+}
+
+.ball-six {
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.55);
+}
+
+.ball-four {
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.45);
+}
+
+.ball-wicket {
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.5);
+}
