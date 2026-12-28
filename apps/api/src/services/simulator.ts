@@ -18,6 +18,8 @@ const OUTCOMES = [
   { runs: 0, extraType: "none" as const, isLegal: true, isWicket: true },
 ];
 
+let isTickRunning = false;
+
 export async function ensureDemoMatch(): Promise<void> {
   const existing = await Match.findOne({ matchId: "demo" });
   if (!existing) {
@@ -61,7 +63,6 @@ export async function simulateNextBall(matchId = "demo") {
   const match = await Match.findOne({ matchId });
   if (!match) return null;
 
-  // Reset demo match smoothly after 20 overs or 10 wickets
   if (match.isDemo && (match.legalBalls >= 120 || match.wickets >= 10)) {
     await Ball.deleteMany({ matchId });
     match.currentSeq = 0;
@@ -89,20 +90,34 @@ export async function simulateNextBall(matchId = "demo") {
     extraType: pick.extraType,
   });
 
-  const ball = await Ball.create({
-    matchId,
-    seq,
-    innings: match.currentInnings,
-    over,
-    ballInOver: Math.max(1, ballInOver),
-    batter,
-    bowler,
-    runs: pick.runs,
-    extraType: pick.extraType,
-    isLegal: pick.isLegal,
-    isWicket: pick.isWicket,
-    commentary: initialCommentary,
-  });
+  let ball;
+  try {
+    ball = await Ball.create({
+      matchId,
+      seq,
+      innings: match.currentInnings,
+      over,
+      ballInOver: Math.max(1, ballInOver),
+      batter,
+      bowler,
+      runs: pick.runs,
+      extraType: pick.extraType,
+      isLegal: pick.isLegal,
+      isWicket: pick.isWicket,
+      commentary: initialCommentary,
+    });
+  } catch (err: unknown) {
+    const mongoErr = err as { code?: number };
+    if (mongoErr?.code === 11000) {
+      const last = await Ball.findOne({ matchId }).sort({ seq: -1 }).lean();
+      if (last && last.seq > match.currentSeq) {
+        match.currentSeq = last.seq;
+        await match.save();
+      }
+      return null;
+    }
+    throw err;
+  }
 
   match.currentSeq = seq;
   match.runs += pick.runs;
@@ -113,15 +128,15 @@ export async function simulateNextBall(matchId = "demo") {
   match.currentOver = newOver;
   await match.save();
 
-  // Broadcast immediately (0ms AI wait!)
   broadcastToMatch(matchId, { type: "ball", ...ball.toObject() });
 
   if (overFinished) {
-    void scoreCompletedOver(matchId, match.currentInnings, over);
+    scoreCompletedOver(matchId, match.currentInnings, over).catch((err) => {
+      console.error("Over scoring error:", err);
+    });
   }
 
-  // Non-blocking async AI commentary upgrade
-  void generateAICommentary({
+  generateAICommentary({
     over,
     ballInOver: Math.max(1, ballInOver),
     batter,
@@ -129,18 +144,30 @@ export async function simulateNextBall(matchId = "demo") {
     runs: pick.runs,
     isWicket: pick.isWicket,
     extraType: pick.extraType,
-  }).then(async (aiLine) => {
-    if (aiLine && aiLine !== initialCommentary) {
-      await Ball.findByIdAndUpdate(ball._id, { commentary: aiLine });
-      broadcastToMatch(matchId, { type: "commentary_update", seq, commentary: aiLine });
-    }
-  });
+  })
+    .then(async (aiLine) => {
+      if (aiLine && aiLine !== initialCommentary) {
+        await Ball.findByIdAndUpdate(ball._id, { commentary: aiLine });
+        broadcastToMatch(matchId, { type: "commentary_update", seq, commentary: aiLine });
+      }
+    })
+    .catch((err) => {
+      console.error("AI commentary error:", err);
+    });
 
   return ball;
 }
 
 export function startDemoSimulator(): void {
   setInterval(() => {
-    void simulateNextBall("demo");
+    if (isTickRunning) return;
+    isTickRunning = true;
+    simulateNextBall("demo")
+      .catch((err) => {
+        console.error("Simulator tick error:", err);
+      })
+      .finally(() => {
+        isTickRunning = false;
+      });
   }, 3000);
 }
